@@ -12,8 +12,8 @@ const uint8_t TM1640_CMD_DATA_FIXED = 0x44;  //!< Display data fixed command
 const uint8_t TM1640_CMD_CTRL = 0x80;  //!< Display control command
 const uint8_t TM1640_CMD_ADDR = 0xC0;  //!< Display address command
 
-const bool HIGH = true;
-const bool LOW  = false;
+//const bool HIGH = true;
+//const bool LOW  = false;
 
 //
 //      A
@@ -157,9 +157,16 @@ float TM1640Display::get_setup_priority() const { return setup_priority::PROCESS
 void TM1640Display::bit_delay_() { delayMicroseconds(100); }
 
 void TM1640Display::start_() {
+  this->clk_pin_->digital_write(HIGH);
+  this->bit_delay_();
+  this->dio_pin_->digital_write(HIGH);
+  this->bit_delay_();
   this->dio_pin_->digital_write(LOW);
   this->bit_delay_();
+  this->clk_pin_->digital_write(LOW);
+  this->bit_delay_();
 }
+
 
 void TM1640Display::stop_() {
   this->dio_pin_->digital_write(LOW);
