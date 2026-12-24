@@ -36,6 +36,7 @@ display:
     clk_pin: D5
     dio_pin: D7
     intensity: 5
+    orientation: 0  # 0, 90, 180, or 270 degrees
     scroll_interval: 100ms
     update_interval: 100ms
     lambda: |-
@@ -54,6 +55,25 @@ it.sad();                 // Built-in sad icon.
 it.heart();               // Built-in heart icon.
 it.scroll("Hello");       // Horizontally scroll text.
 it.stop_scroll();
+```
+
+The matrix text renderer supports ASCII, `%`, Portuguese/Latin diacritic
+characters, `º`, and `°`. Diacritics are converted to their unaccented ASCII
+equivalent because the 5×7 font has no accented glyphs. Unsupported Unicode
+characters are removed.
+
+Glyphs use variable widths with tracking. Narrow characters such as `1`, `i`,
+and `l` reserve less space, while `M`, `W`, `m`, and `w` reserve more.
+Characters `g`, `j`, `p`, `q`, `y`, comma, and semicolon can use bottom row 7.
+
+## Debug font bitmaps
+
+Run the font decoder from the repository root:
+
+```bash
+python3 tools/debug_font.py --char A --char 1 --char g
+python3 tools/debug_font.py --text "19 30%"
+python3 tools/debug_font.py --all
 ```
 
 The 8x8 buffer is a one-byte-per-row bitmap. A custom bitmap can be installed
