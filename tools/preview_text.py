@@ -270,7 +270,6 @@ def main() -> None:
     parser.add_argument("text")
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--mirror", action="store_true")
-    parser.add_argument("--orientation", type=int, choices=(0, 90, 180, 270), default=0)
     parser.add_argument(
         "--frame",
         action="store_true",
@@ -301,19 +300,6 @@ def main() -> None:
 
     if args.mirror:
         framebuffer = [list(reversed(row)) for row in framebuffer]
-
-    if args.orientation == 90:
-        framebuffer = [
-            [framebuffer[7 - x][y] for x in range(8)]
-            for y in range(8)
-        ]
-    elif args.orientation == 180:
-        framebuffer = [list(reversed(row)) for row in reversed(framebuffer)]
-    elif args.orientation == 270:
-        framebuffer = [
-            [framebuffer[x][7 - y] for x in range(8)]
-            for y in range(8)
-        ]
 
     print_framebuffer(framebuffer, args.text)
     print("Layout:")

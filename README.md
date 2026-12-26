@@ -36,7 +36,7 @@ display:
     clk_pin: D5
     dio_pin: D7
     intensity: 5
-    orientation: 0  # 0, 90, 180, or 270 degrees
+    orientation: 180  # 0, 90, 180, or 270 degrees
     scroll_interval: 100ms
     update_interval: 100ms
     lambda: |-
@@ -100,7 +100,7 @@ Render a text string as an 8x8 matrix without flashing hardware:
 
 ```bash
 python3 tools/preview_text.py "19 30%"
-python3 tools/preview_text.py "Olá, gjpy" --orientation 180
+python3 tools/preview_text.py "Olá, gjpy"
 python3 tools/preview_text.py "1 19" --mirror
 python3 tools/preview_text.py "0123456789" --numbers 7x4
 python3 tools/preview_text.py "0123456789" --numbers 6x4

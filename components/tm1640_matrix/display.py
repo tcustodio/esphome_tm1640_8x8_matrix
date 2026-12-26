@@ -24,7 +24,7 @@ CONFIG_SCHEMA = disp.BASIC_DISPLAY_SCHEMA.extend(
             cv.uint8_t, cv.Range(min=0, max=7)
         ),
         cv.Optional(CONF_SCROLL_INTERVAL, default="100ms"): cv.positive_time_period_milliseconds,
-        cv.Optional(CONF_ORIENTATION, default=0): cv.one_of(0, 90, 180, 270, int=True),
+        cv.Optional(CONF_ORIENTATION, default=180): cv.one_of(0, 90, 180, 270, int=True),
         cv.Required(CONF_CLK_PIN): pins.gpio_output_pin_schema,
         cv.Required(CONF_DIO_PIN): pins.gpio_output_pin_schema,
     }

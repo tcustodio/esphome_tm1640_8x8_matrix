@@ -478,21 +478,23 @@ void TM1640Matrix::display() {
       uint8_t logical_x;
       uint8_t logical_y;
       switch (this->orientation_) {
-        case 90:
+        case 270:
           logical_x = row;
           logical_y = 7 - column;
           break;
         case 180:
-          logical_x = 7 - column;
-          logical_y = 7 - row;
+          logical_x = column;
+          logical_y = row;
           break;
-        case 270:
+        case 90:
           logical_x = 7 - row;
           logical_y = column;
           break;
+        case 0:
+          [[fallthrough]];
         default:
-          logical_x = column;
-          logical_y = row;
+          logical_x = 7 - column;
+          logical_y = 7 - row;
           break;
       }
       if (this->buffer_[logical_y] & (1 << logical_x))

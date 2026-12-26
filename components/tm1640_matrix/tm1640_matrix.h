@@ -65,7 +65,7 @@ class TM1640Matrix : public PollingComponent {
   uint8_t intensity_{7};
   uint32_t scroll_interval_{100};
   uint32_t last_scroll_ms_{0};
-  uint16_t orientation_{0};
+  uint16_t orientation_{180};
   uint8_t buffer_[8]{0, 0, 0, 0, 0, 0, 0, 0};
   std::string scroll_text_;
   size_t scroll_offset_{0};
