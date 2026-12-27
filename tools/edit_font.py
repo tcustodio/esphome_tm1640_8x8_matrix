@@ -17,6 +17,13 @@ DEGREE_PATTERN = re.compile(
     r"static\s+const\s+uint8_t\s+TM1640_DEGREE_GLYPH\[5\]\s*="
     r"\s*\{([^{}]+)\}\s*;",
 )
+SPECIAL_GLYPH_PATTERNS = {
+    128: ("TM1640_MICRO_GLYPH", "µ"),
+    129: ("TM1640_MULTIPLY_GLYPH", "×"),
+    130: ("TM1640_DIVIDE_GLYPH", "÷"),
+    131: ("TM1640_PLUS_MINUS_GLYPH", "±"),
+    132: ("TM1640_CHECK_GLYPH", "✓"),
+}
 ENTRY_PATTERN = re.compile(
     r"^\s*\{([^{}]+)\},?\s*//\s*\((\d+)\)\s*(.+?)\s*$",
     re.MULTILINE,
@@ -59,6 +66,20 @@ def parse_source(source: Path) -> dict[int, list[int]]:
             raise ValueError(f"Degree glyph has {len(values)} columns")
         font[127] = values
 
+    for codepoint, (name, _) in SPECIAL_GLYPH_PATTERNS.items():
+        match = re.search(
+            rf"static\s+const\s+uint8_t\s+{name}\[5\]\s*="
+            r"\s*\{([^{}]+)\}\s*;",
+            text,
+        )
+        if match:
+            values = [
+                int(value, 16)
+                for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))
+            ]
+            if len(values) == 5:
+                font[codepoint] = values
+
     return font
 
 
@@ -78,7 +99,7 @@ def find_entry(text: str, ascii_number: int) -> tuple[int, int]:
 
 
 def format_glyph(values: list[int]) -> str:
-    return "{" + ", ".join(f"0x{value:02X}" for value in values) + "}"
+    return "    {" + ",".join(f"0x{value:02X}" for value in values) + "}"
 
 
 def render_glyph(character: str, columns: list[int], cursor_row: int, cursor_column: int) -> None:
@@ -145,6 +166,23 @@ def edit_glyph(character: str, original: list[int]) -> list[int] | None:
 
 def save_glyph(source: Path, ascii_number: int, original_comment: str, values: list[int]) -> None:
     text = source.read_text(encoding="utf-8")
+    if ascii_number in SPECIAL_GLYPH_PATTERNS:
+        name, character = SPECIAL_GLYPH_PATTERNS[ascii_number]
+        pattern = re.compile(
+            rf"static\s+const\s+uint8_t\s+{name}\[5\]\s*="
+            r"\s*\{([^{}]+)\}\s*;",
+        )
+        match = pattern.search(text)
+        if not match:
+            raise KeyError(f"Glyph declaration not found for {character}")
+        replacement = (
+            f"static const uint8_t {name}[5] = "
+            f"{format_glyph(values)};"
+        )
+        text = text[:match.start()] + replacement + text[match.end():]
+        source.write_text(text, encoding="utf-8")
+        return
+
     if ascii_number == 127:
         degree_match = DEGREE_PATTERN.search(text)
         if not degree_match:
@@ -194,9 +232,16 @@ def main() -> None:
         if character in ("º", "°"):
             ascii_number = 127
         else:
-            ascii_number = ord(character)
-            if not 32 <= ascii_number <= 126:
-                parser.error("character must be printable ASCII or º/°")
+            unicode_glyphs = {
+                "µ": 128,
+                "×": 129,
+                "÷": 130,
+                "±": 131,
+                "✓": 132,
+            }
+            ascii_number = unicode_glyphs.get(character, ord(character))
+            if character not in unicode_glyphs and not 32 <= ascii_number <= 126:
+                parser.error("character must be printable ASCII or a supported Unicode glyph")
 
     font = parse_source(args.source)
     if ascii_number not in font:

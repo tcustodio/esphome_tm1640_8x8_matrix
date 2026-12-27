@@ -38,13 +38,18 @@ def parse_font(source: Path) -> dict[str, tuple[int, int, int, int, int]]:
         ]
         if len(values) == 5:
             font[chr(ascii_number)] = tuple(values)
-    font["\u007F"] = parse_degree(text)
+    font["\u007F"] = parse_special_glyph(text, "TM1640_DEGREE_GLYPH", (0x06,0x09,0x09,0x06,0x00))
+    font["\x80"] = parse_special_glyph(text, "TM1640_MICRO_GLYPH", (0x7C,0x40,0x40,0x40,0x78))
+    font["\x81"] = parse_special_glyph(text, "TM1640_MULTIPLY_GLYPH", (0x42,0x24,0x18,0x24,0x42))
+    font["\x82"] = parse_special_glyph(text, "TM1640_DIVIDE_GLYPH", (0x08,0x00,0x7F,0x00,0x08))
+    font["\x83"] = parse_special_glyph(text, "TM1640_PLUS_MINUS_GLYPH", (0x08,0x08,0xFF,0x08,0x7F))
+    font["\x84"] = parse_special_glyph(text, "TM1640_CHECK_GLYPH", (0x01,0x02,0x04,0x38,0x10))
     return font
 
 
 def glyph_width(character: str, columns: tuple[int, int, int, int, int]) -> int:
-    if character == "\u007F":
-        return 4
+    if character in "\x80\x81\x82\x83\x84":
+        return 5
     if character == " ":
         return 2
 
@@ -54,20 +59,30 @@ def glyph_width(character: str, columns: tuple[int, int, int, int, int]) -> int:
     return 0
 
 
-def kerning_offset(left: str, right: str) -> int:
-    if right == "T" and left.islower():
-        return 1 if left in "dfl" else 2
-    if left in "FJLPT" and right.islower():
-        if left == "T":
-            tall_letters = "bhk"#"bdfhklt"
-            return 1 if right in tall_letters else 2
-        return 1
-    if right in "lj" and (left.isalnum()):
-        return 1
-    if left == "f" and right.isalnum():
-        return 1
-    if left == "r" and right.lower() in "aeiou":
-        return 1
+def parse_kerning_rules(source: str) -> list[tuple[str, str, int]]:
+    match = re.search(
+        r"static\s+const\s+KerningRule\s+TM1640_KERNING_RULES\[\]\s*=\s*\{(.*?)\n\};",
+        source,
+        re.DOTALL,
+    )
+    if not match:
+        return []
+
+    return [
+        (left, right, int(offset))
+        for left, right, offset in re.findall(
+            r'\{\s*"([^"]*)"\s*,\s*"([^"]*)"\s*,\s*(\d+)\s*\}',
+            match.group(1),
+        )
+    ]
+
+
+def kerning_offset(left: str, right: str, rules: list[tuple[str, str, int]]) -> int:
+    if not left or not right:
+        return 0
+    for left_characters, right_characters, offset in rules:
+        if left in left_characters and right in right_characters:
+            return offset
     return 0
 
 
@@ -85,28 +100,34 @@ def normalize_text(text: str) -> str:
         "Ú": "U", "Ù": "U", "Û": "U", "Ü": "U",
         "ú": "u", "ù": "u", "û": "u", "ü": "u",
         "º": "\u007F", "°": "\u007F",
+        "µ": "\x80", "×": "\x81", "÷": "\x82", "±": "\x83", "✓": "\x84",
     }
     return "".join(replacements.get(character, character) for character in text)
 
 
-def parse_degree(source: str) -> tuple[int, int, int, int, int]:
+def parse_special_glyph(
+    source: str,
+    name: str,
+    default: tuple[int, int, int, int, int],
+) -> tuple[int, int, int, int, int]:
     match = re.search(
-        r"static\s+const\s+uint8_t\s+TM1640_DEGREE_GLYPH\[5\]\s*="
+        rf"static\s+const\s+uint8_t\s+{name}\[5\]\s*="
         r"\s*\{([^{}]+)\}",
         source,
     )
     if not match:
-        return (0x06, 0x09, 0x09, 0x06, 0x00)
+        return default
     values = [
         int(value, 16)
         for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))
     ]
-    return tuple(values) if len(values) == 5 else (0x06, 0x09, 0x09, 0x06, 0x00)
+    return tuple(values) if len(values) == 5 else default
 
 
 def render_full_text(
     text: str,
     font: dict[str, tuple[int, int, int, int, int]],
+    kerning_rules: list[tuple[str, str, int]],
 ) -> tuple[list[list[bool]], list[str]]:
     text = normalize_text(text)
     character_layout = []
@@ -121,14 +142,23 @@ def render_full_text(
             columns = font.get(" ", (0, 0, 0, 0, 0))
 
         width = glyph_width(character, columns)
+        display_character = {
+            "\u007F": "º",
+            "\x80": "µ",
+            "\x81": "×",
+            "\x82": "÷",
+            "\x83": "±",
+            "\x84": "✓",
+        }.get(character, character)
         character_layout.append(
-            f"{character}:x={total_width},width={width}"
+            f"{display_character}:x={total_width},width={width}"
         )
 
         advance = width + 1
         advance -= kerning_offset(
             character,
             text[character_index + 1] if character_index + 1 < len(text) else "",
+            kerning_rules,
         )
         total_width += advance
 
@@ -155,6 +185,7 @@ def render_full_text(
         advance -= kerning_offset(
             character,
             text[character_index + 1] if character_index + 1 < len(text) else "",
+            kerning_rules,
         )
         current_x += advance
 
@@ -187,7 +218,9 @@ def main() -> None:
     args = parser.parse_args()
 
     font = parse_font(args.source)
-    framebuffer, character_layout = render_full_text(args.text, font)
+    source = args.source.read_text(encoding="utf-8")
+    kerning_rules = parse_kerning_rules(source)
+    framebuffer, character_layout = render_full_text(args.text, font, kerning_rules)
 
     if args.frame:
         offset = max(0, args.offset)

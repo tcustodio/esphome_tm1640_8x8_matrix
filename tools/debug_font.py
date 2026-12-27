@@ -52,6 +52,27 @@ def parse_font(source: Path) -> dict[str, tuple[int, int, int, int, int]]:
         if len(values) == 5:
             font["\u007F"] = tuple(values)
 
+    special_glyphs = {
+        "\x80": "TM1640_MICRO_GLYPH",
+        "\x81": "TM1640_MULTIPLY_GLYPH",
+        "\x82": "TM1640_DIVIDE_GLYPH",
+        "\x83": "TM1640_PLUS_MINUS_GLYPH",
+        "\x84": "TM1640_CHECK_GLYPH",
+    }
+    for character, name in special_glyphs.items():
+        match = re.search(
+            rf"static\s+const\s+uint8_t\s+{name}\[5\]\s*="
+            r"\s*\{([^{}]+)\}",
+            text,
+        )
+        if match:
+            values = [
+                int(value, 16)
+                for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))
+            ]
+            if len(values) == 5:
+                font[character] = tuple(values)
+
     return font
 
 
@@ -77,7 +98,9 @@ def print_glyph(character: str, columns: tuple[int, int, int, int, int]) -> None
 def print_text(text: str, font: dict[str, tuple[int, int, int, int, int]]) -> None:
     glyphs = []
     for character in text:
-        lookup = "\u007F" if character in ("º", "°") else character
+        lookup = "\u007F" if character in ("º", "°") else {
+            "µ": "\x80", "×": "\x81", "÷": "\x82", "±": "\x83", "✓": "\x84",
+        }.get(character, character)
         lookup = "\\" if lookup == "\\" else lookup
         if lookup not in font:
             raise KeyError(f"No font glyph for {character!r}")
@@ -125,7 +148,9 @@ def main() -> None:
         characters = [chr(ascii_number) for ascii_number in range(32, 127)]
 
     for character in characters:
-        lookup = "\u007F" if character in ("º", "°") else character
+        lookup = "\u007F" if character in ("º", "°") else {
+            "µ": "\x80", "×": "\x81", "÷": "\x82", "±": "\x83", "✓": "\x84",
+        }.get(character, character)
         lookup = "\\" if lookup == "\\" else lookup
         if lookup not in font:
             print(f"No font glyph for {character!r}")

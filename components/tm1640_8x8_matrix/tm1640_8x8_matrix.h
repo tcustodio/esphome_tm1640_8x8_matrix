@@ -34,9 +34,6 @@ class TM16408x8Matrix : public PollingComponent {
   void set_row(uint8_t y, uint8_t pixels);
   void set_buffer(const uint8_t *data, size_t length);
   void set_bitmap(const uint8_t *bitmap);
-  void smile();
-  void sad();
-  void heart();
   void scroll(const char *text);
   void stop_scroll();
   void display();

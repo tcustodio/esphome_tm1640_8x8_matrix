@@ -41,17 +41,14 @@ it.clear();
 it.dot(x, y, true);       // Set a pixel. X and Y both range from 0 to 7.
 it.dot(x, y, false);      // Clear a pixel.
 it.set_row(y, 0xFF);      // Set one row to a bitmap.
-it.smile();               // Built-in smile icon.
-it.sad();                 // Built-in sad icon.
-it.heart();               // Built-in heart icon.
 it.scroll("Hello");       // Horizontally scroll text.
 it.stop_scroll();
 ```
 
 The matrix text renderer supports ASCII, `%`, Portuguese/Latin diacritic
-characters, `º`, and `°`. Diacritics are converted to their unaccented ASCII
-equivalent because the 5×7 font has no accented glyphs. Unsupported Unicode
-characters are removed.
+characters, `º`, `°`, `µ`, `×`, `÷`, `±`, and `✓`. Diacritics are converted
+to their unaccented ASCII equivalent because the 5×7 font has no accented
+glyphs. Unsupported Unicode characters are removed.
 
 Glyphs use variable widths with tracking. Narrow characters such as `1`, `i`,
 and `l` reserve less space, while `M`, `W`, `m`, and `w` reserve more.
