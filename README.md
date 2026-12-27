@@ -31,7 +31,7 @@ text_sensor:
     entity_id: input_text.matrix_message
 
 display:
-  - platform: tm1640_matrix
+  - platform: tm1640_8x8_matrix
     id: matrix
     clk_pin: D5
     dio_pin: D7
@@ -84,7 +84,7 @@ Run the interactive terminal editor:
 
 ```bash
 python3 tools/edit_font.py A
-python3 tools/edit_font.py g --source components/tm1640_matrix/tm1640_matrix.cpp
+python3 tools/edit_font.py g --source components/tm1640_8x8_matrix/tm1640_8x8_matrix.cpp
 python3 tools/edit_font.py '('
 python3 tools/edit_font.py ')'
 python3 tools/edit_font.py --ascii 40

@@ -8,8 +8,8 @@ from pathlib import Path
 DEFAULT_SOURCE = (
     Path(__file__).resolve().parents[1]
     / "components"
-    / "tm1640_matrix"
-    / "tm1640_matrix.cpp"
+    / "tm1640_8x8_matrix"
+    / "tm1640_8x8_matrix.cpp"
 )
 
 

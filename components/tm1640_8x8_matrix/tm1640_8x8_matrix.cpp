@@ -1,4 +1,4 @@
-#include "tm1640_matrix.h"
+#include "tm1640_8x8_matrix.h"
 
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
@@ -10,7 +10,7 @@
 namespace esphome {
 namespace tm1640 {
 
-static const char *const TAG = "display.tm1640_matrix";
+static const char *const TAG = "display.tm1640_8x8_matrix";
 
 // 5x7 ASCII font. Columns are stored left-to-right; bit zero is the top row.
 static const uint8_t TM1640_MATRIX_FONT[][5] = {
@@ -120,21 +120,21 @@ static const uint8_t TM1640_HEART[] =
 static const uint8_t TM1640_DEGREE_GLYPH[5] =
     {0x06,0x09,0x09,0x06,0x00};
 
-void TM1640Matrix::setup() {
+void TM16408x8Matrix::setup() {
   ESP_LOGCONFIG(TAG, "Setting up TM1640 matrix...");
   this->setup_pins_();
   this->display();
 }
 
-void TM1640Matrix::setup_pins_() {
+void TM16408x8Matrix::setup_pins_() {
   this->clk_pin_->setup();
   this->clk_pin_->digital_write(HIGH);
   this->dio_pin_->setup();
   this->dio_pin_->digital_write(HIGH);
 }
 
-void TM1640Matrix::dump_config() {
-  ESP_LOGCONFIG(TAG, "TM1640 Matrix:");
+void TM16408x8Matrix::dump_config() {
+  ESP_LOGCONFIG(TAG, "TM1640 8x8 Matrix:");
   ESP_LOGCONFIG(TAG, "  Intensity: %u", this->intensity_);
   ESP_LOGCONFIG(TAG, "  Scroll interval: %ums", this->scroll_interval_);
   ESP_LOGCONFIG(TAG, "  Orientation: %u deg", this->orientation_);
@@ -143,9 +143,9 @@ void TM1640Matrix::dump_config() {
   LOG_UPDATE_INTERVAL(this);
 }
 
-float TM1640Matrix::get_setup_priority() const { return setup_priority::PROCESSOR; }
+float TM16408x8Matrix::get_setup_priority() const { return setup_priority::PROCESSOR; }
 
-void TM1640Matrix::update() {
+void TM16408x8Matrix::update() {
   if (this->writer_.has_value())
     (*this->writer_)(*this);
   if (this->mode_ == DisplayMode::SCROLL)
@@ -153,12 +153,12 @@ void TM1640Matrix::update() {
   this->display();
 }
 
-void TM1640Matrix::clear() {
+void TM16408x8Matrix::clear() {
   for (uint8_t &row : this->buffer_)
     row = 0;
 }
 
-void TM1640Matrix::dot(uint8_t x, uint8_t y, bool draw) {
+void TM16408x8Matrix::dot(uint8_t x, uint8_t y, bool draw) {
   x &= 0x07;
   y &= 0x07;
   if (draw)
@@ -168,28 +168,28 @@ void TM1640Matrix::dot(uint8_t x, uint8_t y, bool draw) {
   this->mode_ = DisplayMode::STATIC;
 }
 
-void TM1640Matrix::set_row(uint8_t y, uint8_t pixels) {
+void TM16408x8Matrix::set_row(uint8_t y, uint8_t pixels) {
   if (y < 8)
     this->buffer_[y] = pixels;
   this->mode_ = DisplayMode::STATIC;
 }
 
-void TM1640Matrix::set_buffer(const uint8_t *data, size_t length) {
+void TM16408x8Matrix::set_buffer(const uint8_t *data, size_t length) {
   for (size_t i = 0; i < 8; i++)
     this->buffer_[i] = i < length ? data[i] : 0;
   this->mode_ = DisplayMode::STATIC;
 }
 
-void TM1640Matrix::set_bitmap(const uint8_t *bitmap) {
+void TM16408x8Matrix::set_bitmap(const uint8_t *bitmap) {
   this->set_buffer(bitmap, 8);
 }
 
-void TM1640Matrix::smile() { this->set_bitmap(TM1640_SMILE); }
-void TM1640Matrix::sad() { this->set_bitmap(TM1640_SAD); }
-void TM1640Matrix::heart() { this->set_bitmap(TM1640_HEART); }
-void TM1640Matrix::stop_scroll() { this->mode_ = DisplayMode::STATIC; }
+void TM16408x8Matrix::smile() { this->set_bitmap(TM1640_SMILE); }
+void TM16408x8Matrix::sad() { this->set_bitmap(TM1640_SAD); }
+void TM16408x8Matrix::heart() { this->set_bitmap(TM1640_HEART); }
+void TM16408x8Matrix::stop_scroll() { this->mode_ = DisplayMode::STATIC; }
 
-size_t TM1640Matrix::text_width_(const std::string &text) const {
+size_t TM16408x8Matrix::text_width_(const std::string &text) const {
   if (text.empty())
     return 0;
 
@@ -204,7 +204,7 @@ size_t TM1640Matrix::text_width_(const std::string &text) const {
   return width;
 }
 
-uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
+uint8_t TM16408x8Matrix::glyph_column_(char character, uint8_t column) const {
   if (character == '\x7F') {
     return column < 5 ? TM1640_DEGREE_GLYPH[column] : 0;
   }
@@ -218,7 +218,7 @@ uint8_t TM1640Matrix::glyph_column_(char character, uint8_t column) const {
   return 0;
 }
 
-uint8_t TM1640Matrix::glyph_width_(char character) const {
+uint8_t TM16408x8Matrix::glyph_width_(char character) const {
   unsigned char c = static_cast<unsigned char>(character);
 
   if (c == '\x7F')
@@ -237,7 +237,7 @@ uint8_t TM1640Matrix::glyph_width_(char character) const {
   return 1;
 }
 
-uint8_t TM1640Matrix::kerning_offset_(char left, char right) const {
+uint8_t TM16408x8Matrix::kerning_offset_(char left, char right) const {
   unsigned char c = static_cast<unsigned char>(left);
   unsigned char n = static_cast<unsigned char>(right);
 
@@ -257,7 +257,7 @@ uint8_t TM1640Matrix::kerning_offset_(char left, char right) const {
   return 0;
 }
 
-std::string TM1640Matrix::normalize_text_(const std::string &text) const {
+std::string TM16408x8Matrix::normalize_text_(const std::string &text) const {
   std::string result;
   result.reserve(text.size());
 
@@ -356,7 +356,7 @@ std::string TM1640Matrix::normalize_text_(const std::string &text) const {
   return result;
 }
 
-void TM1640Matrix::scroll(const char *text) {
+void TM16408x8Matrix::scroll(const char *text) {
   if (text == nullptr)
     text = "";
 
@@ -371,7 +371,7 @@ void TM1640Matrix::scroll(const char *text) {
   this->render_scroll_();
 }
 
-void TM1640Matrix::advance_scroll_() {
+void TM16408x8Matrix::advance_scroll_() {
   uint32_t now = millis();
   if (now - this->last_scroll_ms_ < this->scroll_interval_)
     return;
@@ -387,7 +387,7 @@ void TM1640Matrix::advance_scroll_() {
   this->render_scroll_();
 }
 
-void TM1640Matrix::render_scroll_() {
+void TM16408x8Matrix::render_scroll_() {
   this->clear();
   if (this->scroll_text_.empty())
     return;
@@ -428,11 +428,11 @@ void TM1640Matrix::render_scroll_() {
   }
 }
 
-void TM1640Matrix::bit_delay_() {
+void TM16408x8Matrix::bit_delay_() {
   delayMicroseconds(100);
 }
 
-void TM1640Matrix::start_() {
+void TM16408x8Matrix::start_() {
   this->clk_pin_->digital_write(HIGH);
   this->dio_pin_->digital_write(HIGH);
   this->bit_delay_();
@@ -442,7 +442,7 @@ void TM1640Matrix::start_() {
   this->bit_delay_();
 }
 
-void TM1640Matrix::stop_() {
+void TM16408x8Matrix::stop_() {
   this->dio_pin_->digital_write(LOW);
   this->bit_delay_();
   this->clk_pin_->digital_write(HIGH);
@@ -451,7 +451,7 @@ void TM1640Matrix::stop_() {
   this->bit_delay_();
 }
 
-void TM1640Matrix::send_byte_(uint8_t byte) {
+void TM16408x8Matrix::send_byte_(uint8_t byte) {
   for (uint8_t i = 0; i < 8; i++) {
     this->clk_pin_->digital_write(LOW);
     this->dio_pin_->digital_write((byte & 0x01) ? HIGH : LOW);
@@ -464,7 +464,7 @@ void TM1640Matrix::send_byte_(uint8_t byte) {
   this->bit_delay_();
 }
 
-void TM1640Matrix::display() {
+void TM16408x8Matrix::display() {
   this->start_();
   this->send_byte_(0x44);
   this->stop_();

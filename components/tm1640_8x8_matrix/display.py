@@ -14,12 +14,12 @@ CONF_SCROLL_INTERVAL = "scroll_interval"
 CONF_ORIENTATION = "orientation"
 
 tm1640_ns = cg.esphome_ns.namespace("tm1640")
-TM1640Matrix = tm1640_ns.class_("TM1640Matrix", cg.PollingComponent)
-TM1640MatrixRef = TM1640Matrix.operator("ref")
+TM16408x8Matrix = tm1640_ns.class_("TM16408x8Matrix", cg.PollingComponent)
+TM16408x8MatrixRef = TM16408x8Matrix.operator("ref")
 
 CONFIG_SCHEMA = disp.BASIC_DISPLAY_SCHEMA.extend(
     {
-        cv.GenerateID(): cv.declare_id(TM1640Matrix),
+        cv.GenerateID(): cv.declare_id(TM16408x8Matrix),
         cv.Optional(CONF_INTENSITY, default=7): cv.All(
             cv.uint8_t, cv.Range(min=0, max=7)
         ),
@@ -46,6 +46,6 @@ async def to_code(config):
 
     if CONF_LAMBDA in config:
         lambda_ = await cg.process_lambda(
-            config[CONF_LAMBDA], [(TM1640MatrixRef, "it")], return_type=cg.void
+            config[CONF_LAMBDA], [(TM16408x8MatrixRef, "it")], return_type=cg.void
         )
         cg.add(var.set_writer(lambda_))
