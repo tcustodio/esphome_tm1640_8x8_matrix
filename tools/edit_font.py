@@ -12,7 +12,7 @@ DEFAULT_SOURCE = (
     / "tm1640_8x8_matrix.cpp"
 )
 
-FONT_START = "static const uint8_t TM1640_MATRIX_FONT[][5]"
+FONT_START = "static const uint8_t TM1640_8X8_FONT[][5]"
 DEGREE_PATTERN = re.compile(
     r"static\s+const\s+uint8_t\s+TM1640_DEGREE_GLYPH\[5\]\s*="
     r"\s*\{([^{}]+)\}\s*;",
@@ -23,21 +23,19 @@ ENTRY_PATTERN = re.compile(
 )
 
 
-def parse_source(source: Path) -> tuple[str, dict[int, list[int]], list[str]]:
+def parse_source(source: Path) -> dict[int, list[int]]:
     text = source.read_text(encoding="utf-8")
     start = text.find(FONT_START)
     if start < 0:
-        raise ValueError("TM1640_MATRIX_FONT not found")
+        raise ValueError("TM1640_8X8_FONT not found")
 
     table_start = text.find("{", start)
     table_end = text.find("};", table_start)
     if table_start < 0 or table_end < 0:
-        raise ValueError("TM1640_MATRIX_FONT table is incomplete")
+        raise ValueError("TM1640_8X8_FONT table is incomplete")
 
     table = text[table_start:table_end]
     font = {}
-    lines = table.splitlines()
-
     for match in ENTRY_PATTERN.finditer(table):
         ascii_number = int(match.group(2))
         values = [
@@ -61,19 +59,7 @@ def parse_source(source: Path) -> tuple[str, dict[int, list[int]], list[str]]:
             raise ValueError(f"Degree glyph has {len(values)} columns")
         font[127] = values
 
-    return text, font, lines
-
-
-def parse_columns(row: str) -> list[int] | None:
-    parts = row.split("//", 1)
-    match = re.match(r"\s*\{([^{}]+)\}", parts[0])
-    if not match:
-        return None
-    values = [
-        int(value, 16)
-        for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))
-    ]
-    return values if len(values) == 5 else None
+    return font
 
 
 def find_entry(text: str, ascii_number: int) -> tuple[int, int]:
@@ -212,7 +198,7 @@ def main() -> None:
             if not 32 <= ascii_number <= 126:
                 parser.error("character must be printable ASCII or º/°")
 
-    source_text, font, _ = parse_source(args.source)
+    font = parse_source(args.source)
     if ascii_number not in font:
         parser.error(f"No font entry for {character!r}")
 

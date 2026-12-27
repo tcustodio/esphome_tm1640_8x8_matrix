@@ -15,9 +15,9 @@ DEFAULT_SOURCE = (
 
 def parse_font(source: Path) -> dict[str, tuple[int, int, int, int, int]]:
     text = source.read_text(encoding="utf-8")
-    start = text.find("static const uint8_t TM1640_MATRIX_FONT[][5]")
+    start = text.find("static const uint8_t TM1640_8X8_FONT[][5]")
     if start < 0:
-        raise ValueError("TM1640_MATRIX_FONT not found")
+        raise ValueError("TM1640_8X8_FONT not found")
 
     table_start = text.find("{", start)
     table_end = text.find("};", table_start)

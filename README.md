@@ -1,21 +1,10 @@
-# ESPHome TM1640
+# ESPHome TM1640 8x8 Matrix
 
-This external component supports both TM1640 7-segment displays and Wemos-style
-8x8 LED matrices.
+This external component provides support for Wemos-style 8x8 TM1640 LED matrices.
 
-## 7-segment display
+## Demo
 
-```yaml
-display:
-  - platform: tm1640
-    id: seven_segment
-    clk_pin: D6
-    dio_pin: D5
-    intensity: 3
-    length: 16
-    lambda: |-
-      it.printf("%s", id(message).state.c_str());
-```
+![TM1640 8x8 matrix demo](docs/demo.gif)
 
 ## 8x8 matrix
 
@@ -23,6 +12,8 @@ The matrix uses the Wemos shield pinout:
 
 - CLK: D5 / GPIO14
 - DIN: D7 / GPIO13
+
+Reference: [WEMOS Matrix LED Shield Arduino Library](https://github.com/wemos/WEMOS_Matrix_LED_Shield_Arduino_Library)
 
 ```yaml
 text_sensor:
@@ -67,6 +58,9 @@ and `l` reserve less space, while `M`, `W`, `m`, and `w` reserve more.
 Common overhang pairs such as `f` followed by a letter or digit, `r`
 followed by a vowel, and `l` or `j` following an alphanumeric character,
 use one fewer tracking column.
+Uppercase `F`, `J`, `L`, `P`, and `T` also use tighter tracking before
+lowercase letters; `T` removes an additional column before short lowercase
+letters, except tall lowercase letters such as `b`, `h` and `k`.
 
 ## Debug font bitmaps
 
@@ -99,11 +93,8 @@ Use arrow keys to move the cursor, Space to toggle a pixel, `R` to reset,
 Render a text string as an 8x8 matrix without flashing hardware:
 
 ```bash
-python3 tools/preview_text.py "19 30%"
-python3 tools/preview_text.py "Olá, gjpy"
-python3 tools/preview_text.py "1 19" --mirror
-python3 tools/preview_text.py "0123456789" --numbers 7x4
-python3 tools/preview_text.py "0123456789" --numbers 6x4
+python3 tools/preview_text.py "19ºC 30%"
+python3 tools/preview_text.py "Hello, world!"
 ```
 
 The 8x8 buffer is a one-byte-per-row bitmap. A custom bitmap can be installed

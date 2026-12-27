@@ -15,14 +15,14 @@ DEFAULT_SOURCE = (
 
 def parse_font(source: Path) -> dict[str, tuple[int, int, int, int, int]]:
     text = source.read_text(encoding="utf-8")
-    start = text.find("static const uint8_t TM1640_MATRIX_FONT[][5]")
+    start = text.find("static const uint8_t TM1640_8X8_FONT[][5]")
     if start < 0:
-        raise ValueError("TM1640_MATRIX_FONT not found")
+        raise ValueError("TM1640_8X8_FONT not found")
 
     table_start = text.find("{", start)
     table_end = text.find("};", table_start)
     if table_start < 0 or table_end < 0:
-        raise ValueError("TM1640_MATRIX_FONT table is incomplete")
+        raise ValueError("TM1640_8X8_FONT table is incomplete")
 
     table = text[table_start:table_end]
     entries = re.findall(
@@ -55,6 +55,13 @@ def glyph_width(character: str, columns: tuple[int, int, int, int, int]) -> int:
 
 
 def kerning_offset(left: str, right: str) -> int:
+    if right == "T" and left.islower():
+        return 1 if left in "dfl" else 2
+    if left in "FJLPT" and right.islower():
+        if left == "T":
+            tall_letters = "bhk"#"bdfhklt"
+            return 1 if right in tall_letters else 2
+        return 1
     if right in "lj" and (left.isalnum()):
         return 1
     if left == "f" and right.isalnum():
@@ -97,66 +104,35 @@ def parse_degree(source: str) -> tuple[int, int, int, int, int]:
     return tuple(values) if len(values) == 5 else (0x06, 0x09, 0x09, 0x06, 0x00)
 
 
-NUMBER_FONTS_7X4 = {
-    "0": (" .##", "#..#", "#..#", "#..#", "#..#", "#..#", " .##"),
-    "1": ("..##", ".###", "..#.", "..#.", "..#.", "..#.", ".###"),
-    "2": (".##.", "#..#", "...#", "..##", ".#..", "#...", "####"),
-    "3": ("###.", "...#", "..#.", ".##.", "..##", "...#", "###."),
-    "4": ("#.#.", "#.#.", "#.#.", "####", "...#", "...#", "...#"),
-    "5": ("####", "#...", "#...", "###.", "...#", "...#", "###."),
-    "6": (".##.", "#...", "#...", "###.", "#..#", "#..#", ".##."),
-    "7": ("####", "...#", "..#.", ".#..", ".#..", ".#..", ".#.."),
-    "8": (".##.", "#..#", "#..#", ".##.", "#..#", "#..#", ".##."),
-    "9": (".##.", "#..#", "#..#", ".###", "...#", "...#", ".##."),
-}
-
-NUMBER_FONTS_6X4 = {
-    "0": (" .##", "#..#", "#..#", "#..#", "#..#", " .##"),
-    "1": ("..##", ".###", "..#.", "..#.", "..#.", ".###"),
-    "2": (".##.", "#..#", "...#", "..##", "#...", "####"),
-    "3": ("###.", "...#", "..##", "...#", "...#", "###."),
-    "4": ("#.#.", "#.#.", "####", "...#", "...#", "...#"),
-    "5": ("####", "#...", "###.", "...#", "...#", "###."),
-    "6": (".##.", "#...", "###.", "#..#", "#..#", ".##."),
-    "7": ("####", "...#", "..#.", "..#.", ".#..", ".#.."),
-    "8": (".##.", "#..#", ".##.", "#..#", "#..#", ".##."),
-    "9": (".##.", "#..#", ".###", "...#", "...#", ".##."),
-}
-
-
-def number_columns(character: str, variant: str | None) -> tuple[int, int, int, int, int] | None:
-    rows = None
-    row_offset = 0
-    if variant == "7x4":
-        rows = NUMBER_FONTS_7X4.get(character)
-    elif variant == "6x4":
-        rows = NUMBER_FONTS_6X4.get(character)
-        row_offset = 1
-
-    if rows is None:
-        return None
-
-    for row in rows:
-        if len(row) != 4:
-            raise ValueError(
-                f"Number glyph {character!r} in {variant} must be exactly 4 columns"
-            )
-
-    columns = [0, 0, 0, 0, 0]
-    for local_row, row in enumerate(rows):
-        for column in range(4):
-            if row[column] == "#":
-                columns[column] |= 1 << (row_offset + local_row)
-    return tuple(columns)
-
-
-def render_text(
+def render_full_text(
     text: str,
     font: dict[str, tuple[int, int, int, int, int]],
 ) -> tuple[list[list[bool]], list[str]]:
     text = normalize_text(text)
-    framebuffer = [[False] * 8 for _ in range(8)]
-    character_offsets = []
+    character_layout = []
+    total_width = 0
+
+    for character_index, character in enumerate(text):
+        if character == "\u007F":
+            columns = font["\u007F"]
+        elif character in font:
+            columns = font[character]
+        else:
+            columns = font.get(" ", (0, 0, 0, 0, 0))
+
+        width = glyph_width(character, columns)
+        character_layout.append(
+            f"{character}:x={total_width},width={width}"
+        )
+
+        advance = width + 1
+        advance -= kerning_offset(
+            character,
+            text[character_index + 1] if character_index + 1 < len(text) else "",
+        )
+        total_width += advance
+
+    framebuffer = [[False] * max(total_width, 1) for _ in range(8)]
     current_x = 0
 
     for character_index, character in enumerate(text):
@@ -168,90 +144,18 @@ def render_text(
             columns = font.get(" ", (0, 0, 0, 0, 0))
 
         width = glyph_width(character, columns)
-        character_offsets.append((character_index, character, current_x, width))
-
         for glyph_column in range(width):
             pixels = columns[glyph_column]
             x = current_x + glyph_column
-            if x >= 8:
-                continue
-
             for y in range(8):
                 if pixels & (1 << y):
                     framebuffer[y][x] = True
 
         advance = width + 1
-        if custom_number is None:
-            advance -= kerning_offset(
-                character,
-                text[character_index + 1] if character_index + 1 < len(text) else "",
-            )
-        current_x += advance
-
-    return framebuffer, [f"{character}:x={x},width={width}" for _, character, x, width in character_offsets]
-
-
-def render_full_text(
-    text: str,
-    font: dict[str, tuple[int, int, int, int, int]],
-    number_variant: str | None = None,
-) -> tuple[list[list[bool]], list[str]]:
-    text = normalize_text(text)
-    character_layout = []
-    total_width = 0
-
-    for character_index, character in enumerate(text):
-        custom_number = number_columns(character, number_variant)
-        if custom_number is not None:
-            columns = custom_number
-        elif character == "\u007F":
-            columns = font["\u007F"]
-        elif character in font:
-            columns = font[character]
-        else:
-            columns = font.get(" ", (0, 0, 0, 0, 0))
-
-        width = 4 if custom_number is not None else glyph_width(character, columns)
-        character_layout.append(
-            f"{character}:x={total_width},width={width}"
+        advance -= kerning_offset(
+            character,
+            text[character_index + 1] if character_index + 1 < len(text) else "",
         )
-
-        advance = width + 1
-        if custom_number is None:
-            advance -= kerning_offset(
-                character,
-                text[character_index + 1] if character_index + 1 < len(text) else "",
-            )
-        total_width += advance
-
-    framebuffer = [[False] * max(total_width, 1) for _ in range(8)]
-    current_x = 0
-
-    for character_index, character in enumerate(text):
-        custom_number = number_columns(character, number_variant)
-        if custom_number is not None:
-            columns = custom_number
-        elif character == "\u007F":
-            columns = font["\u007F"]
-        elif character in font:
-            columns = font[character]
-        else:
-            columns = font.get(" ", (0, 0, 0, 0, 0))
-
-        width = 4 if custom_number is not None else glyph_width(character, columns)
-        for glyph_column in range(width):
-            pixels = columns[glyph_column]
-            x = current_x + glyph_column
-            for y in range(8):
-                if pixels & (1 << y):
-                    framebuffer[y][x] = True
-
-        advance = width + 1
-        if custom_number is None:
-            advance -= kerning_offset(
-                character,
-                text[character_index + 1] if character_index + 1 < len(text) else "",
-            )
         current_x += advance
 
     return framebuffer, character_layout
@@ -269,7 +173,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Preview text on an 8x8 TM1640 matrix")
     parser.add_argument("text")
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
-    parser.add_argument("--mirror", action="store_true")
     parser.add_argument(
         "--frame",
         action="store_true",
@@ -281,15 +184,10 @@ def main() -> None:
         default=0,
         help="horizontal column offset for --frame",
     )
-    parser.add_argument(
-        "--numbers",
-        choices=("7x4", "6x4"),
-        help="preview hand-designed 7x4 or 6x4 number glyphs",
-    )
     args = parser.parse_args()
 
     font = parse_font(args.source)
-    framebuffer, character_layout = render_full_text(args.text, font, args.numbers)
+    framebuffer, character_layout = render_full_text(args.text, font)
 
     if args.frame:
         offset = max(0, args.offset)
@@ -297,9 +195,6 @@ def main() -> None:
             row[offset:offset + 8] + [False] * max(0, 8 - len(row[offset:offset + 8]))
             for row in framebuffer
         ]
-
-    if args.mirror:
-        framebuffer = [list(reversed(row)) for row in framebuffer]
 
     print_framebuffer(framebuffer, args.text)
     print("Layout:")
